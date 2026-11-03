@@ -8,8 +8,9 @@ import { useBrainCtx } from '../brainContext'
 import { achievements } from '../engine/achievements'
 import type { AreaStats, HabitStats } from '../engine/brain'
 import { useStore } from '../store'
-import { anchors, coreMaterial, cortexMaterial, fx, glowTexture, labelEls, view, now, pathwayMaterial, reveal } from './fx'
-import { bridgeCurve, buildLayout, cortexPoints, dendrites, hash, seeded, type NeuronLayout } from './layout'
+import { Cortex, type HubTint } from './Cortex'
+import { anchors, coreMaterial, fx, glowTexture, labelEls, view, now, pathwayMaterial, reveal } from './fx'
+import { bridgeCurve, buildLayout, dendrites, hash, seeded, type NeuronLayout } from './layout'
 
 const GREY = new THREE.Color('#5b6478')
 
@@ -358,29 +359,6 @@ function Spark({ hub }: { hub: THREE.Vector3 }) {
   )
 }
 
-function Cortex() {
-  const { gl } = useThree()
-  const mat = useMemo(() => cortexMaterial(), [])
-  const geo = useMemo(() => {
-    // Phones get a lighter cortex: same look, fewer points, cooler battery.
-    const { pos, nrm, fold } = cortexPoints(window.innerWidth < 760 ? 15000 : 26000)
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    g.setAttribute('aNormal', new THREE.BufferAttribute(nrm, 3))
-    g.setAttribute('aFold', new THREE.BufferAttribute(fold, 1))
-    return g
-  }, [])
-  useFrame(() => {
-    const t = now()
-    const ft = t - fx.coreFlash
-    mat.uniforms.uTime.value = t
-    mat.uniforms.uFlash.value = ft >= 0 && ft < 1 ? 1 - ft : 0
-    mat.uniforms.uReveal.value = reveal(0.2, 2.4)
-    mat.uniforms.uPx.value = gl.getPixelRatio()
-  })
-  return <points geometry={geo} material={mat} />
-}
-
 function Dust() {
   const pts = useRef<THREE.Points>(null)
   const geo = useMemo(() => {
@@ -444,7 +422,7 @@ function Rig({ focus }: { focus: THREE.Vector3 | null }) {
     // Boot: sweep in from far away.
     const b = reveal(0, 3)
     if (b < 1) {
-      const d = (narrow ? 36 : 21) + (1 - b) * 26
+      const d = (narrow ? 27 : 15.5) + (1 - b) * 26
       camera.position.setLength(d)
     }
     if (t < until.current) {
@@ -456,7 +434,7 @@ function Rig({ focus }: { focus: THREE.Vector3 | null }) {
         const h = new THREE.Vector3(focus.x, 0, focus.z)
         dir = (h.length() < 1.5 ? new THREE.Vector3(0, 0, 1) : h.normalize()).add(new THREE.Vector3(0, 0.35, 0)).normalize()
       }
-      const want = target.clone().add(dir.multiplyScalar(focus ? (narrow ? 14 : 9.5) : narrow ? 36 : 21))
+      const want = target.clone().add(dir.multiplyScalar(focus ? (narrow ? 13 : 8.5) : narrow ? 27 : 15.5))
       if (b >= 1) camera.position.lerp(want, 0.05)
     }
     c.update()
@@ -503,11 +481,18 @@ function World() {
     world.current?.position.set((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, 0)
   })
 
+  const tints = useMemo<HubTint[]>(
+    () =>
+      brain.areas
+        .filter((a) => layout.hubs[a.area.id] && a.habits.length)
+        .map((a) => ({ pos: layout.hubs[a.area.id], color: a.area.color, charge: a.charge })),
+    [brain.areas, layout],
+  )
   const focus = selected ? layout.hubs[selected] ?? null : null
   let ni = 0
   return (
     <group ref={world}>
-      <Cortex />
+      <Cortex hubs={tints} />
       <Core charge={brain.charge} integration={brain.integration} />
       <Structures count={built} />
       {brain.areas.map((a) =>
@@ -607,7 +592,7 @@ export default function Scene() {
     <Canvas
       className="scene"
       dpr={[1, window.innerWidth < 760 ? 1.5 : 1.75]}
-      camera={{ position: [0, 4, 40], fov: 50, near: 0.1, far: 200 }}
+      camera={{ position: [30, 13, 24], fov: 45, near: 0.1, far: 200 }}
       gl={{ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
       onPointerMissed={() => select(null)}
     >

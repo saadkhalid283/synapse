@@ -22,7 +22,7 @@ export const randomUnit = (r: () => number) => {
 }
 
 /** Brain-shaped ellipsoid squash. */
-const SQUASH = new THREE.Vector3(1.2, 0.72, 1)
+const SQUASH = new THREE.Vector3(0.78, 0.66, 1.08)
 
 export interface NeuronLayout {
   pos: THREE.Vector3
@@ -42,7 +42,7 @@ export function buildLayout(areas: Area[], habits: Habit[]): Layout {
     const y = n === 1 ? 0 : 1 - (i / (n - 1)) * 2
     const r = Math.sqrt(1 - y * y)
     const th = golden * i + 0.6
-    hubs[a.id] = new THREE.Vector3(Math.cos(th) * r, y * 0.85, Math.sin(th) * r).multiplyScalar(5).multiply(SQUASH)
+    hubs[a.id] = new THREE.Vector3(Math.cos(th) * r, y * 0.85, Math.sin(th) * r).multiplyScalar(5).multiply(SQUASH).add(new THREE.Vector3(0, 0.9, 0))
   })
 
   const neurons: Record<string, NeuronLayout> = {}
@@ -52,7 +52,7 @@ export function buildLayout(areas: Area[], habits: Habit[]): Layout {
     const r = seeded(hash(h.id))
     const out = hub.clone().normalize()
     const dir = randomUnit(r).multiplyScalar(0.9).add(out.multiplyScalar(0.75)).normalize()
-    const pos = hub.clone().add(dir.multiplyScalar(1.5 + r() * 1.1))
+    const pos = hub.clone().add(dir.multiplyScalar(1.1 + r() * 0.8))
     const j = () => randomUnit(r).multiplyScalar(0.35)
     const path = new THREE.CatmullRomCurve3([
       pos,
@@ -88,42 +88,4 @@ export function dendrites(origin: THREE.Vector3, seed: number, branches: number,
   }
   for (let b = 0; b < branches; b++) grow(origin, randomUnit(r), reach * (0.4 + r() * 0.4), depth)
   return new Float32Array(pts)
-}
-
-/** Points on a folded two-hemisphere cortex plus cerebellum. */
-export function cortexPoints(count: number) {
-  const r = seeded(99)
-  const pos = new Float32Array(count * 3)
-  const nrm = new Float32Array(count * 3)
-  const fold = new Float32Array(count)
-  const v = new THREE.Vector3()
-  for (let i = 0; i < count; i++) {
-    const cereb = r() < 0.12
-    const d = randomUnit(r)
-    let c: THREE.Vector3
-    let rad: THREE.Vector3
-    if (cereb) {
-      c = new THREE.Vector3(0, -3.4, -5.6)
-      rad = new THREE.Vector3(3.6, 1.7, 2.1)
-      if (d.y > 0.55) d.y = 0.55
-    } else {
-      const side = r() < 0.5 ? -1 : 1
-      c = new THREE.Vector3(side * 3.3, 0.4, 0)
-      rad = new THREE.Vector3(3.7, 4.6, 7.6)
-      // Flatten the medial wall between hemispheres and the underside.
-      if (d.x * side < 0) d.x *= 0.3
-      if (d.y < -0.45) d.y = -0.45 - (d.y + 0.45) * 0.3
-    }
-    // Gyri and sulci: interfering ridges carved into the surface.
-    const g = cereb
-      ? Math.sin(d.y * 40) * 0.5 + 0.5
-      : (Math.sin(d.x * 9 + d.y * 13 + Math.sin(d.z * 7) * 2) * Math.sin(d.y * 11 - d.z * 15 + d.x * 4) + 1) / 2
-    const k = 1 + (g - 0.5) * (cereb ? 0.05 : 0.09)
-    v.set(d.x * rad.x * k, d.y * rad.y * k, d.z * rad.z * k).add(c)
-    pos.set([v.x, v.y, v.z], i * 3)
-    const n = new THREE.Vector3(d.x / rad.x, d.y / rad.y, d.z / rad.z).normalize()
-    nrm.set([n.x, n.y, n.z], i * 3)
-    fold[i] = g ** 3
-  }
-  return { pos, nrm, fold }
 }

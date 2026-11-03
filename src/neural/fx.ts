@@ -126,38 +126,3 @@ export function coreMaterial() {
     `,
   })
 }
-
-/** Translucent cortex: points on a folded two-hemisphere surface, brightest at the silhouette. */
-export function cortexMaterial() {
-  return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uFlash: { value: 0 }, uReveal: { value: 0 }, uPx: { value: 1 } },
-    vertexShader: /* glsl */ `
-      attribute vec3 aNormal; attribute float aFold;
-      uniform float uTime, uFlash, uReveal, uPx;
-      varying float vA; varying float vFold;
-      void main(){
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vec3 n = normalize(normalMatrix * aNormal);
-        float rim = pow(1.0 - abs(dot(n, normalize(-mv.xyz))), 2.0);
-        float wave = 0.5 + 0.5*sin(position.z*0.9 - uTime*1.4 + position.y*0.5);
-        float flash = uFlash * exp(-abs(length(position) - (1.0 - uFlash)*9.0)*0.8);
-        vA = (0.05 + rim*0.55 + aFold*0.18 + wave*0.06 + flash*0.8) * uReveal;
-        vFold = aFold;
-        gl_PointSize = (1.4 + aFold*1.2) * uPx * (22.0 / -mv.z);
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      varying float vA; varying float vFold;
-      void main(){
-        vec2 c = gl_PointCoord - 0.5;
-        if (max(abs(c.x), abs(c.y)) > 0.5) discard;
-        vec3 col = mix(vec3(0.42, 0.5, 0.62), vec3(0.75, 0.86, 0.95), vFold);
-        gl_FragColor = vec4(col, vA);
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  })
-}
