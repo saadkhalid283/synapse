@@ -1,4 +1,5 @@
 import type { Brain } from '../engine/brain'
+import { grabFrame } from '../neural/fx'
 import { dayKey, prettyDate } from '../engine/dates'
 import type { Area, Habit, Logs } from '../engine/types'
 
@@ -6,7 +7,7 @@ import type { Area, Habit, Logs } from '../engine/types'
 
 /** Composes a 1080×1350 poster from the live brain canvas and today's stats. */
 export async function sharePoster(brain: Brain) {
-  const src = document.querySelector<HTMLCanvasElement>('.scene canvas')
+  const src = await grabFrame()
   if (!src) return
   const W = 1080
   const H = 1350

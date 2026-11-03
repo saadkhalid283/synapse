@@ -1,3 +1,4 @@
+import { addAfterEffect } from '@react-three/fiber'
 import * as THREE from 'three'
 
 /** Mutable effect clock shared by the scene. Times are performance.now() seconds. */
@@ -124,5 +125,21 @@ export function coreMaterial() {
         gl_FragColor = vec4(col, 1.0);
       }
     `,
+  })
+}
+
+/** Copies the next rendered frame (bloom included) into a 2D canvas. */
+export function grabFrame(): Promise<HTMLCanvasElement | null> {
+  return new Promise((resolve) => {
+    const src = document.querySelector<HTMLCanvasElement>('.scene canvas')
+    if (!src) return resolve(null)
+    const off = addAfterEffect(() => {
+      off()
+      const c = document.createElement('canvas')
+      c.width = src.width
+      c.height = src.height
+      c.getContext('2d')!.drawImage(src, 0, 0)
+      resolve(c)
+    })
   })
 }

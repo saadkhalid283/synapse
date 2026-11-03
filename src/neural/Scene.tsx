@@ -1,8 +1,8 @@
-import { Billboard, OrbitControls, Sparkles, Trail } from '@react-three/drei'
+import { Billboard, OrbitControls, PerformanceMonitor, Sparkles, Trail } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, ChromaticAberration, EffectComposer, Noise, Vignette } from '@react-three/postprocessing'
 import { BlendFunction } from 'postprocessing'
-import { useEffect, useMemo, useRef, type ComponentRef, type Ref } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react'
 import * as THREE from 'three'
 import { useBrainCtx } from '../brainContext'
 import { achievements } from '../engine/achievements'
@@ -363,7 +363,7 @@ function Dust() {
   const pts = useRef<THREE.Points>(null)
   const geo = useMemo(() => {
     const r = seeded(7)
-    const n = 2200
+    const n = PHONE ? 900 : 2200
     const pos = new Float32Array(n * 3)
     const col = new Float32Array(n * 3)
     const palette = ['#3cf2ff', '#b47bff', '#6b8cff', '#ffffff'].map((c) => new THREE.Color(c))
@@ -583,31 +583,56 @@ function FireListener() {
   return null
 }
 
+const PHONE = window.innerWidth < 760
+
 export default function Scene() {
   const select = useStore((s) => s.select)
+  // Stop rendering when the brain can't be seen: quick-fire covers it, the phone sheet is full, or the tab is hidden.
+  const covered = useStore((s) => s.mode === 'quick' || (PHONE && s.sheet === 'full' && !s.selected))
+  const [visible, setVisible] = useState(!document.hidden)
+  const [dpr, setDpr] = useState(PHONE ? 1.5 : 1.75)
   useEffect(() => {
     fx.bootAt = now()
+    const v = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', v)
+    return () => document.removeEventListener('visibilitychange', v)
   }, [])
   return (
     <Canvas
       className="scene"
-      dpr={[1, window.innerWidth < 760 ? 1.5 : 1.75]}
+      dpr={dpr}
+      frameloop={visible && !covered ? 'always' : 'never'}
       camera={{ position: [30, 13, 24], fov: 45, near: 0.1, far: 200 }}
-      gl={{ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
+      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       onPointerMissed={() => select(null)}
     >
+      {/* Quality governor: drop resolution when frames slow down, restore it when they recover. */}
+      <PerformanceMonitor
+        bounds={(refresh) => (refresh > 90 ? [50, 90] : [45, 58])}
+        onDecline={() => setDpr((d) => Math.max(1, +(d - 0.25).toFixed(2)))}
+        onIncline={() => setDpr((d) => Math.min(PHONE ? 1.5 : 1.75, +(d + 0.25).toFixed(2)))}
+        flipflops={3}
+        onFallback={() => setDpr(1)}
+      />
       <color attach="background" args={['#050608']} />
       <fog attach="fog" args={['#050608', 26, 62]} />
       <FireListener />
       <LabelProjector />
       <Dust />
       <World />
-      <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.22} luminanceSmoothing={0.3} radius={0.6} />
-        <ChromaticAberration offset={new THREE.Vector2(0.0007, 0.0005)} radialModulation={false} modulationOffset={0} />
-        <Noise opacity={0.035} blendFunction={BlendFunction.SCREEN} />
-        <Vignette offset={0.25} darkness={0.85} />
-      </EffectComposer>
+      {PHONE ? (
+        <EffectComposer multisampling={0} resolutionScale={0.5}>
+          <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.22} luminanceSmoothing={0.3} radius={0.6} />
+          <Vignette offset={0.25} darkness={0.85} />
+        </EffectComposer>
+      ) : (
+        <EffectComposer multisampling={0}>
+          <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.22} luminanceSmoothing={0.3} radius={0.6} />
+          <ChromaticAberration offset={new THREE.Vector2(0.0007, 0.0005)} radialModulation={false} modulationOffset={0} />
+          <Noise opacity={0.035} blendFunction={BlendFunction.SCREEN} />
+          <Vignette offset={0.25} darkness={0.85} />
+        </EffectComposer>
+      )}
     </Canvas>
   )
 }
